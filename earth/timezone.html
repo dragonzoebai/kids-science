@@ -29,6 +29,18 @@
         height: 100vh;
       }
 
+      #sunlight {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      #sunlight[hidden] {
+        display: none;
+      }
+
       /* ── 顶部标题栏 ── */
       #header {
         position: absolute;
@@ -402,6 +414,21 @@
 </head>
   <body>
     <div id="map"></div>
+    <svg id="sunlight" role="img" aria-label="太阳光直射赤道示意" hidden>
+      <defs>
+        <radialGradient id="sun-color" cx="38%" cy="35%">
+          <stop stop-color="#fff7b2" />
+          <stop offset="1" stop-color="#fb923c" />
+        </radialGradient>
+      </defs>
+      <line id="sun-ray" stroke="#fcd34d" stroke-width="3" stroke-linecap="round" />
+      <circle id="sunlit-point" r="5" fill="#fff7b2" stroke="#f59e0b" stroke-width="2" />
+      <g id="sun-disc">
+        <circle r="32" fill="#f59e0b" opacity=".18" />
+        <circle r="23" fill="url(#sun-color)" />
+        <text y="49" text-anchor="middle" fill="#fff7b2" font-size="15">太阳</text>
+      </g>
+    </svg>
 
     <!-- 顶部标题 -->
     <div id="header">
@@ -594,11 +621,46 @@
           });
 
           setupLayers();
+          setupSunlight();
         });
 
         setupControls();
         setupClock();
       })();
+
+      function setupSunlight() {
+        const overlay = document.getElementById("sunlight");
+        const sun = document.getElementById("sun-disc");
+        const ray = document.getElementById("sun-ray");
+        const spot = document.getElementById("sunlit-point");
+        const equatorToggle = document.getElementById("equator-toggle");
+
+        function drawSunlight() {
+          const { clientWidth: width, clientHeight: height } = map.getContainer();
+          // Keep the demonstration on the visible side of the equator.
+          const target = map.project([map.getCenter().lng, 0]);
+          const x = width / 2;
+          const y = height - Math.max(72, height * 0.14);
+          const distance = Math.hypot(target.x - x, target.y - y);
+          overlay.toggleAttribute("hidden", !equatorToggle.checked ||
+            target.x < 8 || target.x > width - 8 ||
+            target.y < 8 || target.y > height - 8 || !(distance > 38));
+          if (overlay.hasAttribute("hidden")) return;
+
+          sun.setAttribute("transform", `translate(${x} ${y})`);
+          ray.setAttribute("x1", x + (target.x - x) * 23 / distance);
+          ray.setAttribute("y1", y + (target.y - y) * 23 / distance);
+          ray.setAttribute("x2", target.x);
+          ray.setAttribute("y2", target.y);
+          spot.setAttribute("cx", target.x);
+          spot.setAttribute("cy", target.y);
+        }
+
+        map.on("move", drawSunlight);
+        map.on("resize", drawSunlight);
+        equatorToggle.addEventListener("change", drawSunlight);
+        drawSunlight();
+      }
 
       /* ── 生成时区数据 ── */
       function zoneLabel(offset) {
